@@ -9,7 +9,7 @@
                 <div class="flex flex-col min-w-0">
                     <span class="font-bold text-slate-800 truncate">{{ $user->nombre_completo }}</span>
                     <span class="text-slate-500 text-[10px] sm:hidden">{{ $user->num_nomina }} • {{ $user->correo }}</span>
-                    <span class="text-slate-500 truncate hidden sm:inline">Personal Operativo</span>
+                    <span class="text-slate-500 truncate hidden sm:inline">{{ $user->id_rol == 1 ? 'Administración de Sistemas TI' : 'Personal Operativo' }}</span>
                 </div>
             </div>
         </td>

@@ -44,6 +44,21 @@
         viewPatio: '',
         viewDepartamento: '',
         viewRol: '',
+
+        // Catálogos para los menús de Patio y Departamento (se refrescan al abrir las ventanas)
+        catPatios: @js($patios->pluck('nombre')->values()),
+        catDeptos: @js($departamentos->pluck('nombre')->values()),
+        urlCatalogo: @js(route('catalogos.ticket')),
+
+        refrescarCatalogo() {
+            fetch(this.urlCatalogo, { headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' }, cache: 'no-store' })
+                .then(r => r.ok ? r.json() : Promise.reject(r.status))
+                .then(d => {
+                    this.catPatios = d.patios.map(p => p.nombre);
+                    this.catDeptos = d.departamentos.map(x => x.nombre);
+                })
+                .catch(() => {}); // Sin conexión: se conservan las listas actuales
+        },
         
         hasData() {
             return this.num_nomina.trim() !== '' || 
@@ -98,6 +113,7 @@
         },
 
         cargarDatosEdicion(user) {
+            this.refrescarCatalogo();
             this.editId = user.id_usuario;
             this.editNumNomina = user.num_nomina;
             this.editNombre = user.nombre_completo;
@@ -142,7 +158,7 @@
                 <span class="material-symbols-outlined text-[16px] text-slate-500">file_download</span>
                 <span class="hidden sm:inline">Exportar lista</span>
             </button>
-            <button @click="openModal = true" class="inline-flex items-center gap-1.5 px-3 py-2 sm:px-4 rounded-lg bg-primary text-white font-semibold text-xs shadow-md hover:bg-blue-600 transition-all cursor-pointer" type="button">
+            <button @click="openModal = true; refrescarCatalogo()" class="inline-flex items-center gap-1.5 px-3 py-2 sm:px-4 rounded-lg bg-primary text-white font-semibold text-xs shadow-md hover:bg-blue-600 transition-all cursor-pointer" type="button">
                 <span class="material-symbols-outlined text-[16px]">person_add</span>
                 <span>Nuevo usuario</span>
             </button>
@@ -275,21 +291,55 @@
                 </div>
 
                 <!-- 5. Rol -->
-                <div class="flex flex-col gap-1">
+                <div class="flex flex-col gap-1" x-data="{
+                        open: false,
+                        roles: [
+                            { id: '1', nombre: 'Administrador', desc: 'Gestión total de accesos y configuración', icono: 'admin_panel_settings' },
+                            { id: '2', nombre: 'Usuario', desc: 'Operativo / Colaborador estándar', icono: 'badge' }
+                        ],
+                        get actual() { return this.roles.find(r => r.id == id_rol); }
+                    }">
                     <label class="font-bold text-slate-700">5. Rol de Privilegios en el Sistema</label>
-                    <select name="id_rol" x-model="id_rol" required class="...">
-                        <option value="" disabled selected>Selecciona un rol de acceso...</option>
-                        <option value="1">Administrador (Gestión total de accesos y configuración)</option>
-                        <option value="2">Usuario (Operativo / Colaborador estándar)</option>
-                    </select>
+
+                    <!-- Input oculto que envía el rol a Laravel -->
+                    <input type="hidden" name="id_rol" :value="id_rol">
+
+                    <!-- Botón que simula el Select (mismo diseño que Patio y Departamento) -->
+                    <div class="relative">
+                        <button type="button" @click="open = !open" @click.away="open = false"
+                                class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-xs text-left flex justify-between items-center focus:outline-none focus:ring-2 focus:ring-primary/20 cursor-pointer">
+                            <span class="flex items-center gap-2 min-w-0">
+                                <span x-show="actual" class="material-symbols-outlined text-primary text-[16px]" x-text="actual ? actual.icono : ''"></span>
+                                <span class="truncate" :class="actual ? 'text-slate-800' : 'text-slate-400'"
+                                      x-text="actual ? actual.nombre + ' — ' + actual.desc : 'Selecciona un rol de acceso...'"></span>
+                            </span>
+                            <span class="material-symbols-outlined text-slate-400 text-[16px] transition-transform" :class="open ? 'rotate-180' : ''">expand_more</span>
+                        </button>
+
+                        <!-- Lista desplegable -->
+                        <div x-show="open" x-transition x-cloak
+                             class="absolute z-50 w-full mt-1 bg-white border border-slate-200 rounded-lg shadow-lg overflow-hidden">
+                            <template x-for="rol in roles" :key="rol.id">
+                                <div @click="id_rol = rol.id; open = false"
+                                     class="px-3 py-2 flex items-center gap-2.5 hover:bg-primary/10 hover:text-primary cursor-pointer transition-colors"
+                                     :class="id_rol == rol.id ? 'bg-primary/10 text-primary' : 'text-slate-700'">
+                                    <span class="material-symbols-outlined text-[18px]" x-text="rol.icono"></span>
+                                    <div class="flex flex-col">
+                                        <span class="text-xs font-semibold" x-text="rol.nombre"></span>
+                                        <span class="text-[10px] text-slate-500" x-text="rol.desc"></span>
+                                    </div>
+                                </div>
+                            </template>
+                        </div>
+                    </div>
                 </div>
 
 <!-- 6. Patio Operativo Asignado (CREAR) -->
 <div class="flex flex-col gap-1" x-data="{ 
         open: false, 
         selected: id_patio_descripcion, 
-        options: [ @foreach($patios as $patio) '{{ $patio->nombre }}', @endforeach ] 
-    }">
+        options: catPatios 
+    }" x-effect="options = catPatios; if (selected && !options.includes(selected)) selected = ''">
     <label class="font-bold text-slate-700">6. Patio operativo asignado</label>
     
     <!-- Input oculto que envía el dato a Laravel -->
@@ -320,8 +370,8 @@
 <div class="flex flex-col gap-1" x-data="{ 
         open: false, 
         selected: id_departamento, 
-        options: [ @foreach($departamentos as $depto) '{{ $depto->nombre }}', @endforeach ] 
-    }">
+        options: catDeptos 
+    }" x-effect="options = catDeptos; if (selected && !options.includes(selected)) selected = ''">
     <label class="font-bold text-slate-700">7. Departamento</label>
     
     <input type="hidden" name="id_departamento" x-model="selected" required>

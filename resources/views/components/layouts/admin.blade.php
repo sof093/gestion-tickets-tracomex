@@ -119,18 +119,10 @@
                     <span x-show="!sidebarCollapsed" x-cloak class="whitespace-nowrap">Catálogos</span>
                 </a>
 
-                <!-- Bitácora -->
-                <a class="flex items-center gap-3 px-3.5 py-2.5 rounded-lg text-sm font-medium transition-colors 
-                          {{ request()->routeIs('admin.bitacora.*') ? 'bg-primary text-white shadow-sm' : 'text-blue-100/75 hover:text-white hover:bg-tracomex-dark-hover' }}" 
-                   href="#" :class="{ 'justify-center px-0': sidebarCollapsed }">
-                    <span class="material-symbols-outlined text-[20px]">assignment_turned_in</span>
-                    <span x-show="!sidebarCollapsed" x-cloak class="whitespace-nowrap">Bitácora</span>
-                </a>
-
                 <!-- Reportes y Métricas -->
                 <a class="flex items-center gap-3 px-3.5 py-2.5 rounded-lg text-sm font-medium transition-colors 
                           {{ request()->routeIs('admin.reportes.*') ? 'bg-primary text-white shadow-sm' : 'text-blue-100/75 hover:text-white hover:bg-tracomex-dark-hover' }}" 
-                   href="#" :class="{ 'justify-center px-0': sidebarCollapsed }">
+                   href="{{ route('admin.reportes.index') }}" :class="{ 'justify-center px-0': sidebarCollapsed }">
                     <span class="material-symbols-outlined text-[20px]">monitoring</span>
                     <span x-show="!sidebarCollapsed" x-cloak class="whitespace-nowrap">Reportes y Métricas</span>
                 </a>

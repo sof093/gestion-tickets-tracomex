@@ -61,12 +61,47 @@
             </div>
 
             <!-- Rol -->
-            <div class="flex flex-col gap-1">
+            <div class="flex flex-col gap-1" x-data="{
+                    open: false,
+                    roles: [
+                        { id: '1', nombre: 'Administrador', desc: 'Gestión total de accesos y configuración', icono: 'admin_panel_settings' },
+                        { id: '2', nombre: 'Usuario', desc: 'Operativo / Colaborador estándar', icono: 'badge' }
+                    ],
+                    get actual() { return this.roles.find(r => r.id == editIdRol); }
+                }">
                 <label class="font-bold text-slate-700">Rol en el sistema</label>
-                <select name="id_rol" x-model="editIdRol" required class="...">
-                    <option value="1">Administrador (Gestión total de accesos y configuración)</option>
-                    <option value="2">Usuario (Operativo / Colaborador estándar)</option>
-                </select>
+
+                <!-- Input oculto que envía el rol a Laravel -->
+                <input type="hidden" name="id_rol" :value="editIdRol">
+
+                <!-- Botón que simula el Select (mismo diseño que Patio y Departamento) -->
+                <div class="relative">
+                    <button type="button" @click="open = !open" @click.away="open = false"
+                            class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-xs text-left flex justify-between items-center focus:outline-none focus:ring-2 focus:ring-primary/20 cursor-pointer">
+                        <span class="flex items-center gap-2 min-w-0">
+                            <span x-show="actual" class="material-symbols-outlined text-primary text-[16px]" x-text="actual ? actual.icono : ''"></span>
+                            <span class="truncate" :class="actual ? 'text-slate-800' : 'text-slate-400'"
+                                  x-text="actual ? actual.nombre + ' — ' + actual.desc : 'Selecciona un rol de acceso...'"></span>
+                        </span>
+                        <span class="material-symbols-outlined text-slate-400 text-[16px] transition-transform" :class="open ? 'rotate-180' : ''">expand_more</span>
+                    </button>
+
+                    <!-- Lista desplegable -->
+                    <div x-show="open" x-transition x-cloak
+                         class="absolute z-50 w-full mt-1 bg-white border border-slate-200 rounded-lg shadow-lg overflow-hidden">
+                        <template x-for="rol in roles" :key="rol.id">
+                            <div @click="editIdRol = rol.id; open = false"
+                                 class="px-3 py-2 flex items-center gap-2.5 hover:bg-primary/10 hover:text-primary cursor-pointer transition-colors"
+                                 :class="editIdRol == rol.id ? 'bg-primary/10 text-primary' : 'text-slate-700'">
+                                <span class="material-symbols-outlined text-[18px]" x-text="rol.icono"></span>
+                                <div class="flex flex-col">
+                                    <span class="text-xs font-semibold" x-text="rol.nombre"></span>
+                                    <span class="text-[10px] text-slate-500" x-text="rol.desc"></span>
+                                </div>
+                            </div>
+                        </template>
+                    </div>
+                </div>
             </div>
 <!-- Patio (EDITAR) -->
 <!-- Patio (EDITAR) -->
@@ -74,12 +109,13 @@
         open: false, 
         selected: editIdPatio, 
         search: '',
-        options: [ @foreach($patios as $patio) '{{ $patio->nombre }}', @endforeach ],
+        options: catPatios,
         get filteredOptions() {
             if (this.search === '') return this.options;
             return this.options.filter(opt => opt.toLowerCase().includes(this.search.toLowerCase()));
         }
-    }" x-init="$watch('editIdPatio', value => selected = value)">
+    }" x-init="$watch('editIdPatio', value => selected = value)"
+       x-effect="options = catPatios; if (selected && !options.includes(selected)) selected = ''">
     
     <label class="font-bold text-slate-700">Patio operativo</label>
     <input type="hidden" name="id_patio_descripcion" x-model="selected" required>
@@ -120,12 +156,13 @@
         open: false, 
         selected: editIdDepartamento, 
         search: '',
-        options: [ @foreach($departamentos as $depto) '{{ $depto->nombre }}', @endforeach ],
+        options: catDeptos,
         get filteredOptions() {
             if (this.search === '') return this.options;
             return this.options.filter(opt => opt.toLowerCase().includes(this.search.toLowerCase()));
         }
-    }" x-init="$watch('editIdDepartamento', value => selected = value)">
+    }" x-init="$watch('editIdDepartamento', value => selected = value)"
+       x-effect="options = catDeptos; if (selected && !options.includes(selected)) selected = ''">
     
     <label class="font-bold text-slate-700">Departamento</label>
     <input type="hidden" name="id_departamento" x-model="selected" required>

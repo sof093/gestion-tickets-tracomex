@@ -11,6 +11,8 @@ use App\Models\Falla;
 use App\Models\Marca;
 use App\Models\Prioridad;
 use App\Models\Estado;
+use App\Models\Departamento;
+use Illuminate\Support\Str;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use App\Models\Comentario;
@@ -87,16 +89,71 @@ class TicketController extends Controller
     // ==========================================
     public function create()
     {
-        $patios = Patio::where('estatus', 'activo')->orderBy('nombre')->get();
-        $categorias = Categoria::with(['subcategorias.fallas'])->orderBy('nombre')->get();
-        $marcas = Marca::orderBy('nombre')->get();
-        
-        $subcategorias = Subcategoria::orderBy('nombre')->get();
-        $fallas = Falla::orderBy('nombre')->get();
-        
-        $usuario = Auth::user();
-        
-        return view('user.create-ticket', compact('patios', 'categorias', 'marcas', 'usuario', 'subcategorias', 'fallas'));
+        // Los menús se llenan con los mismos datos que devuelve catalogosTicket(),
+        // así la carga inicial y la actualización automática nunca difieren.
+        $catalogo = $this->datosCatalogo();
+        $usuario  = Auth::user();
+
+        return view('user.create-ticket', compact('catalogo', 'usuario'));
+    }
+
+    // ==========================================
+    // CATÁLOGOS EN JSON (ACTUALIZACIÓN AUTOMÁTICA DE MENÚS)
+    // ==========================================
+    // La usan "Crear Ticket" y las ventanas de Nuevo/Editar usuario
+    // para refrescar sus menús sin recargar la página.
+    public function catalogosTicket()
+    {
+        return response()->json($this->datosCatalogo())
+            ->header('Cache-Control', 'no-store'); // Siempre datos frescos
+    }
+
+    /**
+     * Categorías cuyos tickets se refieren a equipos físicos y por eso
+     * muestran el campo "Marca". Se comparan sin acentos ni mayúsculas.
+     */
+    private const CATEGORIAS_CON_MARCA = ['hardware', 'impresion', 'telefonia'];
+
+    private function datosCatalogo(): array
+    {
+        $normalizar = fn ($texto) => Str::lower(Str::ascii(trim($texto)));
+
+        return [
+            'patios' => Patio::orderBy('nombre')->get()->map(fn ($p) => [
+                'id'      => $p->id_patio,
+                'nombre'  => $p->nombre,
+                'ciudad'  => $p->ciudad,
+                'activo'  => $p->estatus === 'activo',
+            ])->values(),
+
+            'departamentos' => Departamento::orderBy('nombre')->get()->map(fn ($d) => [
+                'id'     => $d->id_departamento,
+                'nombre' => $d->nombre,
+                'activo' => $d->estatus === 'activo',
+            ])->values(),
+
+            'categorias' => Categoria::with(['subcategorias' => fn ($q) => $q->orderBy('nombre'),
+                                             'subcategorias.fallas' => fn ($q) => $q->orderBy('nombre')])
+                ->orderBy('nombre')->get()
+                ->map(fn ($c) => [
+                    'id'          => $c->id_cat,
+                    'nombre'      => $c->nombre,
+                    'usa_marca'   => in_array($normalizar($c->nombre), self::CATEGORIAS_CON_MARCA),
+                    'subcategorias' => $c->subcategorias->map(fn ($s) => [
+                        'id'     => $s->id_subcat,
+                        'nombre' => $s->nombre,
+                        'fallas' => $s->fallas->map(fn ($f) => [
+                            'id'     => $f->id_falla,
+                            'nombre' => $f->nombre,
+                        ])->values(),
+                    ])->values(),
+                ])->values(),
+
+            'marcas' => Marca::orderBy('nombre')->get()->map(fn ($m) => [
+                'id'     => $m->id_marca,
+                'nombre' => $m->nombre,
+            ])->values(),
+        ];
     }
 
     // ==========================================
@@ -109,9 +166,31 @@ class TicketController extends Controller
             'id_categoria' => 'required|exists:categorias,id_cat',
             'id_subcat' => 'required|exists:subcategorias,id_subcat',
             'id_falla' => 'required|exists:fallas,id_falla',
-            'descripcion' => 'required|string|max:200',
+            'descripcion' => 'required|string|max:500',
             'id_marca' => 'nullable|exists:marcas,id_marca',
+        ], [
+            'descripcion.max' => 'La descripción no puede superar los 500 caracteres.',
+            'id_subcat.exists' => 'La subcategoría seleccionada ya no está disponible. Elige otra.',
+            'id_falla.exists'  => 'La falla seleccionada ya no está disponible. Elige otra.',
         ]);
+
+        // Coherencia de la cascada: la subcategoría debe ser de la categoría
+        // y la falla de la subcategoría (evita combinaciones manipuladas o desactualizadas)
+        $subcatValida = Subcategoria::where('id_subcat', $request->id_subcat)
+            ->where('id_cat', $request->id_categoria)->exists();
+        $fallaValida = Falla::where('id_falla', $request->id_falla)
+            ->where('id_subcat', $request->id_subcat)->exists();
+
+        if (!$subcatValida || !$fallaValida) {
+            return back()->withInput()->withErrors([
+                'id_falla' => 'La clasificación seleccionada cambió en el catálogo. Revisa categoría, subcategoría y falla.',
+            ]);
+        }
+
+        // La marca solo aplica a categorías de equipos físicos
+        $categoria = Categoria::find($request->id_categoria);
+        $usaMarca  = $categoria && in_array(Str::lower(Str::ascii(trim($categoria->nombre))), self::CATEGORIAS_CON_MARCA);
+        $idMarca   = $usaMarca ? $request->id_marca : null;
 
         $usuario = Auth::user();
         $departamento = $usuario->departamento;
@@ -135,7 +214,7 @@ class TicketController extends Controller
             'id_categoria' => $request->id_categoria,
             'id_subcat' => $request->id_subcat,
             'id_falla' => $request->id_falla,
-            'id_marca' => $request->id_marca,
+            'id_marca' => $idMarca,
             'id_prioridad' => $idPrioridad,
             'id_estado' => $estatusNuevo->id_estado,
             'descripcion' => $request->descripcion,
@@ -186,6 +265,12 @@ class TicketController extends Controller
         }
 
         if ($nuevoEstado->nombre === 'Resuelto') {
+            $datos['fecha_resolucion'] = now();
+        }
+
+        // [Reportes] Si se cierra directamente sin pasar por "Resuelto",
+        // se registra la fecha de resolución para que cuente en MTTR y SLA.
+        if ($nuevoEstado->nombre === 'Cerrado' && !$ticket->fecha_resolucion) {
             $datos['fecha_resolucion'] = now();
         }
 
@@ -253,6 +338,13 @@ class TicketController extends Controller
         
         $ticket->id_tecnico = $request->id_tecnico;
         $ticket->fecha_asignacion = now();
+
+        // [Reportes] Al asignar técnico, un ticket "Nuevo" pasa a "En Progreso"
+        $estadoEnProgreso = Estado::where('nombre', 'En Progreso')->first();
+        if ($estadoEnProgreso && $ticket->estado && $ticket->estado->nombre === 'Nuevo') {
+            $ticket->id_estado = $estadoEnProgreso->id_estado;
+        }
+
         $ticket->save();
 
         return redirect()->back()->with('success', 'Técnico asignado correctamente.');

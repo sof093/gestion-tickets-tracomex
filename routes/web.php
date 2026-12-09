@@ -6,6 +6,7 @@ use App\Http\Controllers\Admin\DashboardController;
 use App\Http\Controllers\Admin\TicketController;
 use App\Http\Controllers\Admin\UserController;
 use App\Http\Controllers\Admin\CatalogoController; // Importamos el controlador de catálogos
+use App\Http\Controllers\Admin\ReporteController; // Módulo de Reportes y Métricas
 use App\Http\Controllers\Auth\PrimerLoginController;
 use App\Http\Controllers\User\DashboardController as UserDashboardController;
 use App\Http\Controllers\Auth\NewPasswordController;
@@ -36,6 +37,13 @@ Route::middleware(['auth'])->group(function () {
     
     // Gestión de Tickets
     Route::get('/admin/tickets', [TicketController::class, 'index'])->name('admin.tickets.index');
+
+    // Reportes y Métricas (solo Administrador; se valida en el controlador)
+    // Catálogos en JSON para actualizar menús sin recargar (Crear Ticket y Usuarios)
+    Route::get('/catalogos/ticket', [TicketController::class, 'catalogosTicket'])->name('catalogos.ticket');
+
+    Route::get('/admin/reportes', [ReporteController::class, 'index'])->name('admin.reportes.index');
+    Route::get('/admin/reportes/patio/{id}', [ReporteController::class, 'patio'])->name('admin.reportes.patio');
     
     // CRUD de Usuarios
     Route::get('/admin/users', [UserController::class, 'index'])->name('admin.users.index');
