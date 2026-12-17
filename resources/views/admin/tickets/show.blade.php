@@ -20,7 +20,7 @@
                 <span class="px-2 py-0.5 rounded text-xs font-bold uppercase bg-red-100 text-red-700">{{ $ticket->prioridad->nombre }}</span>
             </div>
             <h1 class="text-xl font-bold text-slate-800">{{ $ticket->categoria->nombre }} - {{ $ticket->subcategoria->nombre ?? 'N/A' }}</h1>
-            <p class="text-sm text-slate-500 mt-1">Reportado por: <strong>{{ $ticket->usuario->nombre_completo }}</strong> el {{ \Carbon\Carbon::parse($ticket->fecha_creacion)->format('d/m/Y H:i') }}</p>
+            <p class="text-sm text-slate-500 mt-1">Reportado por: <strong>{{ $ticket->usuario->nombre_completo ?? 'Usuario eliminado' }}</strong> el {{ \Carbon\Carbon::parse($ticket->fecha_creacion)->format('d/m/Y H:i') }}</p>
         </div>
         <div class="flex gap-2">
             <a href="{{ route('admin.tickets.index') }}" class="px-4 py-2 rounded-lg text-slate-600 hover:bg-slate-100 font-medium text-sm transition-colors">← Volver al tablero</a>
@@ -156,24 +156,24 @@
                 <div class="flex flex-col gap-3 text-sm">
                     <div class="flex items-center gap-3">
                         <div class="w-10 h-10 rounded-full bg-primary/10 text-primary flex items-center justify-center font-bold">
-                            {{ strtoupper(substr($ticket->usuario->nombre_completo, 0, 2)) }}
+                            {{ strtoupper(substr($ticket->usuario->nombre_completo ?? 'NA', 0, 2)) }}
                         </div>
                         <div>
-                            <p class="font-bold text-slate-800">{{ $ticket->usuario->nombre_completo }}</p>
+                            <p class="font-bold text-slate-800">{{ $ticket->usuario->nombre_completo ?? 'Usuario eliminado' }}</p>
                             <p class="text-xs text-slate-500">{{ $ticket->usuario->departamento->nombre ?? 'Sin depto' }}</p>
                         </div>
                     </div>
                     <div class="pt-3 border-t border-slate-100">
                         <span class="text-[10px] font-bold text-slate-400 uppercase block">Nómina</span>
-                        <span class="text-slate-700">{{ $ticket->usuario->num_nomina }}</span>
+                        <span class="text-slate-700">{{ $ticket->usuario->num_nomina ?? '—' }}</span>
                     </div>
                     <div>
                         <span class="text-[10px] font-bold text-slate-400 uppercase block">Correo</span>
-                        <span class="text-slate-700 text-xs">{{ $ticket->usuario->correo }}</span>
+                        <span class="text-slate-700 text-xs">{{ $ticket->usuario->correo ?? '—' }}</span>
                     </div>
                     <div>
                         <span class="text-[10px] font-bold text-slate-400 uppercase block">Teléfono</span>
-                        <span class="text-slate-700 text-xs">+52 {{ $ticket->usuario->telefono }}</span>
+                        <span class="text-slate-700 text-xs">{{ $ticket->usuario?->telefono ? '+52 ' . $ticket->usuario->telefono : '—' }}</span>
                     </div>
                 </div>
             </div>
