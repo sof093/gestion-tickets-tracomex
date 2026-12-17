@@ -138,7 +138,7 @@
                                 <div class="flex gap-2">
                                     <select name="id_tecnico" class="flex-1 px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-sm" required>
                                         <option value="">Selecciona un técnico...</option>
-                                        @foreach(\App\Models\User::where('id_rol', 1)->get() as $tecnico)
+                                        @foreach(\App\Models\User::where('id_rol', 1)->where(fn($q) => $q->whereNull('estatus')->orWhere('estatus', '!=', 'inactivo'))->get() as $tecnico)
                                             <option value="{{ $tecnico->id_usuario }}" {{ $ticket->id_tecnico == $tecnico->id_usuario ? 'selected' : '' }}>{{ $tecnico->nombre_completo }}</option>
                                         @endforeach
                                     </select>

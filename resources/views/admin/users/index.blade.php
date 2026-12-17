@@ -216,7 +216,10 @@
 </tbody>
             </table>
         </div>
-        
+        <div id="usersPagination">
+            @include('admin.users.partials.paginacion', ['usuarios' => $usuarios])
+        </div>
+
     </section>
 
     <!-- ========================================================== -->
@@ -627,7 +630,7 @@ function confirmarCierreModal(component) {
     function confirmarEliminacion(id, nombre) {
             SwalCompact.fire({
                 title: '¿Eliminar usuario?',
-                text: `¿Deseas eliminar a "${nombre}"?`,
+                text: `¿Deseas eliminar a "${nombre}"? Si tiene tickets registrados, se desactivará en lugar de borrarse para conservar su historial.`,
                 icon: 'warning',
                 showCancelButton: true,
                 confirmButtonText: 'Sí, eliminar',
@@ -718,6 +721,7 @@ async function buscarEnTiempoReal(value) {
             const data = await response.json();
             tbody.innerHTML = data.html;
             total.textContent = data.total;
+            document.getElementById('usersPagination').innerHTML = data.paginacion ?? '';
 
             window.history.replaceState({}, '', url.toString());
         } catch (err) {
@@ -727,6 +731,33 @@ async function buscarEnTiempoReal(value) {
         }
     }, 350);
 }
+
+// Cambiar de página sin recargar (conserva la búsqueda)
+document.addEventListener('click', async function (e) {
+    const link = e.target.closest('#usersPagination a[data-pagina]');
+    if (!link) return;
+    e.preventDefault();
+
+    const tbody = document.getElementById('usersTableBody');
+    tbody.style.opacity = '0.5';
+    try {
+        const response = await fetch(link.href, {
+            headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' }
+        });
+        if (!response.ok) throw new Error('Error al cambiar de página');
+        const data = await response.json();
+        tbody.innerHTML = data.html;
+        document.getElementById('totalRegistros').textContent = data.total;
+        document.getElementById('usersPagination').innerHTML = data.paginacion ?? '';
+        window.history.replaceState({}, '', link.href);
+        tbody.closest('section').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    } catch (err) {
+        console.error(err);
+        window.location.href = link.href;
+    } finally {
+        tbody.style.opacity = '1';
+    }
+});
 
 function limpiarBusqueda() {
     const input = document.getElementById('searchInput');

@@ -31,6 +31,13 @@ class LoginController extends Controller
             'password' => $credentials['password'],
         ], $request->boolean('remember'));
 
+        if ($attempt && Auth::user()->estatus === 'inactivo') {
+            Auth::logout();
+            return back()->withErrors([
+                'employee_id' => 'Tu cuenta está desactivada. Comunícate con el área de Sistemas.',
+            ])->onlyInput('employee_id');
+        }
+
         if ($attempt) {
             $request->session()->regenerate();
             return $this->redirectUser(Auth::user());

@@ -4,6 +4,8 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Models\Ticket;
+use App\Models\Comentario;
 use App\Models\Patio;
 use App\Models\Departamento;
 use App\Mail\UsuarioCreadoMail; // 👈 Importar el Mailable
@@ -32,8 +34,9 @@ public function index(Request $request)
 
     if ($request->ajax() || $request->wantsJson()) {
         return response()->json([
-            'html'  => view('admin.users.partials.table-rows', compact('usuarios'))->render(),
-            'total' => $usuarios->total(),
+            'html'       => view('admin.users.partials.table-rows', compact('usuarios'))->render(),
+            'paginacion' => view('admin.users.partials.paginacion', compact('usuarios'))->render(),
+            'total'      => $usuarios->total(),
         ]);
     }
 
@@ -167,7 +170,41 @@ public function update(Request $request, User $user)
     // 5. ELIMINAR (Dar de baja o borrar de la BD)
     public function destroy(User $user)
     {
+        if ((int) $user->id_usuario === (int) auth()->id()) {
+            return redirect()->route('admin.users.index')
+                ->withErrors(['usuario' => 'No puedes eliminar tu propia cuenta.']);
+        }
+
+        // Si el usuario tiene historial (tickets levantados, asignados o comentarios),
+        // no se borra: se desactiva para conservar quién levantó y atendió cada ticket.
+        $tieneHistorial = Ticket::where('id_usuario', $user->id_usuario)->exists()
+            || Ticket::where('id_tecnico', $user->id_usuario)->exists()
+            || Comentario::where('id_usuario', $user->id_usuario)->exists();
+
+        if ($tieneHistorial) {
+            $user->update(['estatus' => 'inactivo']);
+
+            return redirect()->route('admin.users.index')->with('success',
+                'El usuario tiene tickets registrados, por eso se <b>desactivó</b> en lugar de eliminarse. '
+                . 'Ya no podrá iniciar sesión y su historial se conserva. Puedes reactivarlo cuando lo necesites.');
+        }
+
         $user->delete();
         return redirect()->route('admin.users.index')->with('success', 'Usuario eliminado correctamente.');
+    }
+
+    // Reactivar o desactivar manualmente una cuenta
+    public function toggleEstatus(User $user)
+    {
+        if ((int) $user->id_usuario === (int) auth()->id()) {
+            return redirect()->route('admin.users.index')
+                ->withErrors(['usuario' => 'No puedes desactivar tu propia cuenta.']);
+        }
+
+        $nuevo = $user->estatus === 'inactivo' ? 'activo' : 'inactivo';
+        $user->update(['estatus' => $nuevo]);
+
+        return redirect()->route('admin.users.index')->with('success',
+            $nuevo === 'activo' ? 'Usuario reactivado. Ya puede iniciar sesión.' : 'Usuario desactivado.');
     }
 }

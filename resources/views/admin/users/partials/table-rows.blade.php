@@ -1,6 +1,7 @@
 <!-- table-rows.php -->
 @forelse($usuarios ?? [] as $user)
-    <tr class="hover:bg-slate-50/80 transition-colors">
+    @php $inactivo = $user->estatus === 'inactivo'; @endphp
+    <tr class="hover:bg-slate-50/80 transition-colors {{ $inactivo ? 'opacity-60' : '' }}">
         <td class="py-3.5 px-4">
             <div class="flex items-center gap-3">
                 <div class="w-9 h-9 rounded-full bg-primary/10 text-primary flex items-center justify-center font-bold text-xs shrink-0 border border-primary/20">
@@ -26,9 +27,15 @@
             <span>{{ $user->patio->nombre ?? ($user->id_patio_descripcion ?? 'General') }}</span>
         </td>
         <td class="py-3.5 px-4">
-            <span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] sm:text-[11px] bg-emerald-50 text-emerald-700 font-bold">
-                <span class="w-1.5 h-1.5 rounded-full bg-emerald-600"></span> Activo
-            </span>
+            @if($inactivo)
+                <span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] sm:text-[11px] bg-slate-100 text-slate-500 font-bold">
+                    <span class="w-1.5 h-1.5 rounded-full bg-slate-400"></span> Inactivo
+                </span>
+            @else
+                <span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] sm:text-[11px] bg-emerald-50 text-emerald-700 font-bold">
+                    <span class="w-1.5 h-1.5 rounded-full bg-emerald-600"></span> Activo
+                </span>
+            @endif
         </td>
         <td class="py-3.5 px-4 text-right">
     <div class="inline-flex items-center justify-end gap-1">
@@ -48,6 +55,17 @@
             <span class="material-symbols-outlined text-[18px]">edit</span>
         </button>
 
+        @if($inactivo)
+        <!-- Botón REACTIVAR -->
+        <form action="{{ route('admin.users.estatus', $user) }}" method="POST">
+            @csrf @method('PATCH')
+            <button type="submit"
+                    class="p-1.5 rounded-lg hover:bg-emerald-50 text-slate-600 hover:text-emerald-600 transition-colors inline-flex items-center cursor-pointer"
+                    title="Reactivar Usuario">
+                <span class="material-symbols-outlined text-[18px]">person_check</span>
+            </button>
+        </form>
+        @else
         <!-- Botón ELIMINAR -->
         <form action="{{ route('admin.users.destroy', $user) }}" method="POST" id="delete-form-{{ $user->id_usuario }}">
             @csrf @method('DELETE')
@@ -58,6 +76,7 @@
                 <span class="material-symbols-outlined text-[18px]">delete</span>
             </button>
         </form>
+        @endif
     </div>
 </td>
     </tr>
