@@ -97,225 +97,206 @@
         </form>
     </div>
 
-    <!-- Tablero Kanban -->
-    <div id="kanban-container" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4 items-start transition-opacity duration-300">
-        @php
-            $estados = [
-                'Nuevo' => ['bg' => 'bg-primary', 'badge' => 'bg-blue-100 text-primary'],
-                'En Progreso' => ['bg' => 'bg-amber-500', 'badge' => 'bg-amber-100 text-amber-700'],
-                'Resuelto' => ['bg' => 'bg-emerald-500', 'badge' => 'bg-emerald-100 text-emerald-700'],
-                'Cerrado' => ['bg' => 'bg-slate-500', 'badge' => 'bg-slate-100 text-slate-700'],
-            ];
-        @endphp
-
-        @foreach($estados as $estadoNombre => $color)
-            @php
-                $ticketsDelEstado = $ticketsPorEstado->get($estadoNombre, collect());
-            @endphp
-
-            <div class="bg-surface-subtle rounded-xl p-3 border border-surface-border flex flex-col gap-3 min-h-[580px]">
-                <div class="flex items-center justify-between px-1 py-0.5">
-                    <div class="flex items-center gap-2">
-                        <span class="w-2.5 h-2.5 rounded-full {{ $color['bg'] }}"></span>
-                        <span class="font-bold text-xs uppercase tracking-wide text-on-surface">{{ $estadoNombre }}</span>
-                    </div>
-                    <span class="px-2 py-0.5 rounded-full {{ $color['badge'] }} font-bold text-xs">{{ $ticketsDelEstado->count() }}</span>
-                </div>
-                
-                <div class="flex flex-col gap-3">
-                    @forelse($ticketsDelEstado as $ticket)
-                        <div class="bg-surface-card rounded-lg p-3.5 border border-surface-border shadow-xs relative overflow-hidden group hover:shadow-md transition-shadow">
-                            <div class="absolute left-0 top-0 bottom-0 w-1 
-                                @if($ticket->prioridad->nombre == 'CRÍTICA') bg-red-600 
-                                @elseif($ticket->prioridad->nombre == 'ALTA') bg-amber-500 
-                                @elseif($ticket->prioridad->nombre == 'MEDIA') bg-blue-500 
-                                @else bg-gray-400 @endif">
-                            </div>
-                            
-                            <div class="flex items-center justify-between mb-1.5">
-                                <span class="font-mono text-xs font-bold text-primary">{{ $ticket->folio }}</span>
-                                <span class="px-2 py-0.5 rounded text-[10px] font-bold uppercase 
-                                    @if($ticket->prioridad->nombre == 'CRÍTICA') bg-red-100 text-accent-red 
-                                    @elseif($ticket->prioridad->nombre == 'ALTA') bg-amber-100 text-amber-700 
-                                    @elseif($ticket->prioridad->nombre == 'MEDIA') bg-blue-100 text-blue-700 
-                                    @else bg-gray-100 text-gray-700 @endif">
-                                    {{ $ticket->prioridad->nombre }}
-                                </span>
-                            </div>
-                            
-                            <h3 class="font-bold text-sm text-on-surface leading-snug mb-2 group-hover:text-primary transition-colors">
-                                {{ Str::limit($ticket->descripcion, 60) }}
-                            </h3>
-                            
-                            <div class="space-y-1 mb-3 text-xs text-text-secondary">
-                                <div class="flex items-center gap-1.5">
-                                    <span class="material-symbols-outlined text-[15px]">location_on</span>
-                                    <span class="truncate">{{ $ticket->patio->nombre ?? 'Sin Patio' }}</span>
-                                </div>
-                                <div class="flex items-center gap-1.5">
-                                    <span class="material-symbols-outlined text-[15px]">person</span>
-                                    <span class="truncate">{{ $ticket->usuario->nombre_completo ?? 'Sin usuario' }}</span>
-                                </div>
-                                <div class="flex items-center gap-1.5">
-                                    <span class="material-symbols-outlined text-[15px]">schedule</span>
-                                    <span>{{ \Carbon\Carbon::parse($ticket->fecha_creacion)->diffForHumans() }}</span>
-                                </div>
-                            </div>
-                            
-                            <div class="pt-2 border-t border-surface-border flex items-center justify-between">
-                                <span class="inline-flex items-center gap-1 text-[11px] text-text-secondary font-medium">
-                                    <span class="material-symbols-outlined text-[14px]">category</span> 
-                                    {{ $ticket->categoria->nombre ?? 'Sin cat' }}
-                                </span>
-                                <a href="{{ route('admin.tickets.show', $ticket->id_ticket) }}" class="px-2.5 py-1 rounded bg-surface-subtle text-primary hover:bg-primary hover:text-white transition-colors text-xs font-semibold flex items-center gap-1">
-                                    <span>Ver detalle</span>
-                                    <span class="material-symbols-outlined text-[14px]">chevron_right</span>
-                                </a>
-                            </div>
-                        </div>
-                    @empty
-                        <div class="text-center py-8 text-xs text-gray-400 border-2 border-dashed border-gray-200 rounded-lg">
-                            No hay tickets en este estado.
-                        </div>
-                    @endforelse
-                </div>
-            </div>
-        @endforeach
+    <!-- Barra de la vista de una sola sección (aparece con "Ver todos") -->
+    <div id="vista-seccion" class="hidden items-center justify-between bg-surface-card rounded-xl px-4 py-3 border border-surface-border shadow-xs">
+        <div class="flex items-center gap-2">
+            <span id="vista-seccion-punto" class="w-2.5 h-2.5 rounded-full"></span>
+            <span id="vista-seccion-titulo" class="font-bold text-sm uppercase tracking-wide text-on-surface"></span>
+            <span id="vista-seccion-total" class="px-2 py-0.5 rounded-full font-bold text-xs"></span>
+        </div>
+        <button type="button" id="btn-volver-tablero" class="inline-flex items-center gap-1 text-xs font-semibold text-primary bg-surface-subtle hover:bg-primary hover:text-white transition-colors border border-surface-border px-3 py-1.5 rounded-lg">
+            <span class="material-symbols-outlined text-[16px]">arrow_back</span> Volver al tablero
+        </button>
     </div>
+
+    <!-- Tablero Kanban (se pinta con JavaScript) -->
+    <div id="kanban-container" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4 items-start transition-opacity duration-300"></div>
 </div>
 
-<!-- SCRIPT AJAX PARA FILTRADO SIN RECARGA -->
+<!-- SCRIPT: TABLERO, FILTROS AJAX Y "VER TODOS" POR SECCIÓN -->
 <script>
 document.addEventListener('DOMContentLoaded', function() {
     const form = document.getElementById('filter-form');
     const searchInput = document.getElementById('search-input');
+    const selectEstado = form.querySelector('select[name="estado_id"]');
     const kanbanContainer = document.getElementById('kanban-container');
     const kpiActivos = document.getElementById('total-activos-kpi');
     const btnLimpiar = document.getElementById('btn-limpiar');
-    
-    // Función que hace la petición AJAX
-    function fetchTickets() {
-        const formData = new FormData(form);
-        const params = new URLSearchParams(formData).toString();
+    const barraSeccion = document.getElementById('vista-seccion');
+    const btnVolver = document.getElementById('btn-volver-tablero');
 
-        kanbanContainer.style.opacity = '0.5';
+    const POR_COLUMNA = 5;      // tickets visibles por columna en el tablero
+    const POR_PAGINA = 24;      // tickets que se agregan con "Mostrar más" en la vista de sección
 
-        fetch(`${form.action}?${params}`, {
-            headers: {
-                'X-Requested-With': 'XMLHttpRequest' 
-            }
-        })
-        .then(response => response.json())
-        .then(data => {
-            kpiActivos.innerText = data.totalActivos;
-            renderKanban(data.ticketsPorEstado);
-            kanbanContainer.style.opacity = '1';
-        })
-        .catch(error => {
-            console.error('Error:', error);
-            kanbanContainer.style.opacity = '1';
-        });
+    const ESTADOS = {
+        'Nuevo':       { bg: 'bg-primary',     badge: 'bg-blue-100 text-primary' },
+        'En Progreso': { bg: 'bg-amber-500',   badge: 'bg-amber-100 text-amber-700' },
+        'Resuelto':    { bg: 'bg-emerald-500', badge: 'bg-emerald-100 text-emerald-700' },
+        'Cerrado':     { bg: 'bg-slate-500',   badge: 'bg-slate-100 text-slate-700' }
+    };
+    // nombre del estado -> id_estado (para el filtro)
+    const ID_ESTADO = @json($estadosList->pluck('id_estado', 'nombre'));
+    const NOMBRE_ESTADO = Object.fromEntries(Object.entries(ID_ESTADO).map(([n, id]) => [String(id), n]));
+
+    let datos = @json($ticketsPorEstado);
+    let visiblesSeccion = POR_PAGINA;
+
+    // ---------- Utilidades ----------
+    const esc = (t) => String(t ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const rtf = new Intl.RelativeTimeFormat('es', { numeric: 'auto' });
+    function haceCuanto(fecha) {
+        const seg = (new Date(fecha) - new Date()) / 1000;
+        const pasos = [[60, 'second'], [60, 'minute'], [24, 'hour'], [7, 'day'], [4.345, 'week'], [12, 'month'], [Infinity, 'year']];
+        let v = seg;
+        for (const [div, unidad] of pasos) {
+            if (Math.abs(v) < div) return rtf.format(Math.round(v), unidad);
+            v /= div;
+        }
+    }
+    function colorPrioridad(nombre) {
+        const n = String(nombre || '').toUpperCase();
+        if (n === 'CRÍTICA' || n === 'CRITICA') return ['bg-red-600', 'bg-red-100 text-accent-red'];
+        if (n === 'ALTA')  return ['bg-amber-500', 'bg-amber-100 text-amber-700'];
+        if (n === 'MEDIA') return ['bg-blue-500', 'bg-blue-100 text-blue-700'];
+        return ['bg-gray-400', 'bg-gray-100 text-gray-700'];
     }
 
-    // Escuchar Enter en el buscador
-    searchInput.addEventListener('keypress', function(e) {
-        if (e.key === 'Enter') {
-            e.preventDefault();
+    function tarjeta(ticket) {
+        const [barra, badge] = colorPrioridad(ticket.prioridad?.nombre);
+        const desc = ticket.descripcion || '';
+        return `
+            <div class="bg-surface-card rounded-lg p-3.5 border border-surface-border shadow-xs relative overflow-hidden group hover:shadow-md transition-shadow">
+                <div class="absolute left-0 top-0 bottom-0 w-1 ${barra}"></div>
+                <div class="flex items-center justify-between mb-1.5">
+                    <span class="font-mono text-xs font-bold text-primary">${esc(ticket.folio)}</span>
+                    <span class="px-2 py-0.5 rounded text-[10px] font-bold uppercase ${badge}">${esc(ticket.prioridad?.nombre || 'N/A')}</span>
+                </div>
+                <h3 class="font-bold text-sm text-on-surface leading-snug mb-2 group-hover:text-primary transition-colors">
+                    ${esc(desc.length > 60 ? desc.substring(0, 60) + '...' : desc)}
+                </h3>
+                <div class="space-y-1 mb-3 text-xs text-text-secondary">
+                    <div class="flex items-center gap-1.5"><span class="material-symbols-outlined text-[15px]">location_on</span><span class="truncate">${esc(ticket.patio?.nombre || 'Sin Patio')}</span></div>
+                    <div class="flex items-center gap-1.5"><span class="material-symbols-outlined text-[15px]">person</span><span class="truncate">${esc(ticket.usuario?.nombre_completo || 'Sin usuario')}</span></div>
+                    <div class="flex items-center gap-1.5"><span class="material-symbols-outlined text-[15px]">schedule</span><span>${haceCuanto(ticket.fecha_creacion)}</span></div>
+                </div>
+                <div class="pt-2 border-t border-surface-border flex items-center justify-between">
+                    <span class="inline-flex items-center gap-1 text-[11px] text-text-secondary font-medium"><span class="material-symbols-outlined text-[14px]">category</span> ${esc(ticket.categoria?.nombre || 'Sin cat')}</span>
+                    <a href="/admin/tickets/${ticket.id_ticket}" class="px-2.5 py-1 rounded bg-surface-subtle text-primary hover:bg-primary hover:text-white transition-colors text-xs font-semibold flex items-center gap-1">
+                        <span>Ver detalle</span><span class="material-symbols-outlined text-[14px]">chevron_right</span>
+                    </a>
+                </div>
+            </div>`;
+    }
+
+    const vacio = `<div class="text-center py-8 text-xs text-gray-400 border-2 border-dashed border-gray-200 rounded-lg col-span-full">No hay tickets en este estado.</div>`;
+
+    // ---------- Vista tablero: 4 columnas con 5 tickets cada una ----------
+    function pintarTablero() {
+        barraSeccion.classList.add('hidden');
+        barraSeccion.classList.remove('flex');
+        kanbanContainer.className = 'grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4 items-start transition-opacity duration-300';
+
+        kanbanContainer.innerHTML = Object.keys(ESTADOS).map(estado => {
+            const color = ESTADOS[estado];
+            const tickets = datos[estado] || [];
+            const restantes = tickets.length - POR_COLUMNA;
+            const botonVerTodos = restantes > 0 ? `
+                <button type="button" data-ver-todos="${esc(estado)}"
+                        class="w-full py-2 rounded-lg border border-dashed border-surface-border text-xs font-semibold text-primary hover:bg-primary hover:text-white hover:border-primary transition-colors flex items-center justify-center gap-1">
+                    Ver todos (${tickets.length}) <span class="material-symbols-outlined text-[16px]">arrow_forward</span>
+                </button>` : '';
+            return `
+                <div class="bg-surface-subtle rounded-xl p-3 border border-surface-border flex flex-col gap-3">
+                    <div class="flex items-center justify-between px-1 py-0.5">
+                        <div class="flex items-center gap-2">
+                            <span class="w-2.5 h-2.5 rounded-full ${color.bg}"></span>
+                            <span class="font-bold text-xs uppercase tracking-wide text-on-surface">${estado}</span>
+                        </div>
+                        <span class="px-2 py-0.5 rounded-full ${color.badge} font-bold text-xs">${tickets.length}</span>
+                    </div>
+                    <div class="flex flex-col gap-3">${tickets.length ? tickets.slice(0, POR_COLUMNA).map(tarjeta).join('') : vacio}</div>
+                    ${botonVerTodos}
+                </div>`;
+        }).join('');
+    }
+
+    // ---------- Vista de una sola sección: todos sus tickets a lo ancho ----------
+    function pintarSeccion(estado) {
+        const color = ESTADOS[estado] || { bg: 'bg-gray-400', badge: 'bg-gray-100 text-gray-700' };
+        const tickets = datos[estado] || [];
+
+        barraSeccion.classList.remove('hidden');
+        barraSeccion.classList.add('flex');
+        document.getElementById('vista-seccion-punto').className = `w-2.5 h-2.5 rounded-full ${color.bg}`;
+        document.getElementById('vista-seccion-titulo').textContent = estado;
+        const total = document.getElementById('vista-seccion-total');
+        total.className = `px-2 py-0.5 rounded-full font-bold text-xs ${color.badge}`;
+        total.textContent = tickets.length;
+
+        kanbanContainer.className = 'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 items-start transition-opacity duration-300';
+        const botonMas = tickets.length > visiblesSeccion ? `
+            <button type="button" id="btn-mostrar-mas" class="col-span-full mx-auto px-4 py-2 rounded-lg border border-surface-border bg-surface-card text-xs font-semibold text-primary hover:bg-primary hover:text-white transition-colors">
+                Mostrar más (${tickets.length - visiblesSeccion} restantes)
+            </button>` : '';
+        kanbanContainer.innerHTML = (tickets.length ? tickets.slice(0, visiblesSeccion).map(tarjeta).join('') : vacio) + botonMas;
+    }
+
+    function pintar() {
+        const estado = NOMBRE_ESTADO[selectEstado.value];
+        if (estado) pintarSeccion(estado); else pintarTablero();
+    }
+
+    // ---------- Petición AJAX con los filtros ----------
+    function fetchTickets() {
+        const params = new URLSearchParams(new FormData(form)).toString();
+        kanbanContainer.style.opacity = '0.5';
+
+        fetch(`${form.action}?${params}`, { headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' } })
+            .then(r => r.json())
+            .then(data => {
+                kpiActivos.innerText = data.totalActivos;
+                datos = data.ticketsPorEstado || {};
+                visiblesSeccion = POR_PAGINA;
+                pintar();
+                history.replaceState(null, '', `${form.action}${params ? '?' + params : ''}`);
+            })
+            .catch(error => console.error('Error:', error))
+            .finally(() => { kanbanContainer.style.opacity = '1'; });
+    }
+
+    // "Ver todos" de una columna y "Mostrar más" (delegación de eventos)
+    kanbanContainer.addEventListener('click', function(e) {
+        const verTodos = e.target.closest('[data-ver-todos]');
+        if (verTodos) {
+            selectEstado.value = ID_ESTADO[verTodos.dataset.verTodos] ?? '';
             fetchTickets();
+            window.scrollTo({ top: form.getBoundingClientRect().top + window.scrollY - 90, behavior: 'smooth' });
+            return;
+        }
+        if (e.target.closest('#btn-mostrar-mas')) {
+            visiblesSeccion += POR_PAGINA;
+            pintar();
         }
     });
 
-    // Escuchar cambios en los Selects
-    form.querySelectorAll('select').forEach(select => {
-        select.addEventListener('change', function() {
-            fetchTickets();
-        });
-    });
-
-    // NUEVO: Escuchar el botón de Limpiar Filtros
-    btnLimpiar.addEventListener('click', function() {
-        // 1. Limpiamos el texto del buscador
-        searchInput.value = '';
-        
-        // 2. Reiniciamos los selects a su primera opción (value="")
-        form.querySelectorAll('select').forEach(select => {
-            select.value = '';
-        });
-
-        // 3. Volvemos a hacer la petición para traer todo
+    btnVolver.addEventListener('click', function() {
+        selectEstado.value = '';
         fetchTickets();
     });
 
-    // Función para pintar el Kanban
-    function renderKanban(ticketsPorEstado) {
-        const estados = {
-            'Nuevo': { bg: 'bg-primary', badge: 'bg-blue-100 text-primary' },
-            'En Progreso': { bg: 'bg-amber-500', badge: 'bg-amber-100 text-amber-700' },
-            'Resuelto': { bg: 'bg-emerald-500', badge: 'bg-emerald-100 text-emerald-700' },
-            'Cerrado': { bg: 'bg-slate-500', badge: 'bg-slate-100 text-slate-700' }
-        };
+    searchInput.addEventListener('keypress', function(e) {
+        if (e.key === 'Enter') { e.preventDefault(); fetchTickets(); }
+    });
 
-        kanbanContainer.innerHTML = ''; 
+    form.querySelectorAll('select').forEach(select => select.addEventListener('change', fetchTickets));
 
-        Object.keys(estados).forEach(estadoNombre => {
-            const color = estados[estadoNombre];
-            const tickets = ticketsPorEstado[estadoNombre] || [];
+    btnLimpiar.addEventListener('click', function() {
+        searchInput.value = '';
+        form.querySelectorAll('select').forEach(select => { select.value = ''; });
+        fetchTickets();
+    });
 
-            const columna = document.createElement('div');
-            columna.className = 'bg-surface-subtle rounded-xl p-3 border border-surface-border flex flex-col gap-3 min-h-[580px]';
-            
-            let htmlTickets = '';
-
-            if (tickets.length === 0) {
-                htmlTickets = `<div class="text-center py-8 text-xs text-gray-400 border-2 border-dashed border-gray-200 rounded-lg">No hay tickets en este estado.</div>`;
-            } else {
-                tickets.forEach(ticket => {
-                    let colorPrioridad = 'bg-gray-400';
-                    let textPrioridad = 'bg-gray-100 text-gray-700';
-                    if (ticket.prioridad?.nombre === 'CRÍTICA') { colorPrioridad = 'bg-red-600'; textPrioridad = 'bg-red-100 text-accent-red'; }
-                    else if (ticket.prioridad?.nombre === 'ALTA') { colorPrioridad = 'bg-amber-500'; textPrioridad = 'bg-amber-100 text-amber-700'; }
-                    else if (ticket.prioridad?.nombre === 'MEDIA') { colorPrioridad = 'bg-blue-500'; textPrioridad = 'bg-blue-100 text-blue-700'; }
-
-                    htmlTickets += `
-                        <div class="bg-surface-card rounded-lg p-3.5 border border-surface-border shadow-xs relative overflow-hidden group hover:shadow-md transition-shadow">
-                            <div class="absolute left-0 top-0 bottom-0 w-1 ${colorPrioridad}"></div>
-                            <div class="flex items-center justify-between mb-1.5">
-                                <span class="font-mono text-xs font-bold text-primary">${ticket.folio}</span>
-                                <span class="px-2 py-0.5 rounded text-[10px] font-bold uppercase ${textPrioridad}">${ticket.prioridad?.nombre || 'N/A'}</span>
-                            </div>
-                            <h3 class="font-bold text-sm text-on-surface leading-snug mb-2 group-hover:text-primary transition-colors">
-                                ${ticket.descripcion.length > 60 ? ticket.descripcion.substring(0, 60) + '...' : ticket.descripcion}
-                            </h3>
-                            <div class="space-y-1 mb-3 text-xs text-text-secondary">
-                                <div class="flex items-center gap-1.5"><span class="material-symbols-outlined text-[15px]">location_on</span><span class="truncate">${ticket.patio?.nombre || 'Sin Patio'}</span></div>
-                                <div class="flex items-center gap-1.5"><span class="material-symbols-outlined text-[15px]">person</span><span class="truncate">${ticket.usuario?.nombre_completo || 'Sin usuario'}</span></div>
-                                <div class="flex items-center gap-1.5"><span class="material-symbols-outlined text-[15px]">schedule</span><span>${new Date(ticket.fecha_creacion).toLocaleDateString('es-MX', { day: '2-digit', month: 'short', year: 'numeric' })}</span></div>
-                            </div>
-                            <div class="pt-2 border-t border-surface-border flex items-center justify-between">
-                                <span class="inline-flex items-center gap-1 text-[11px] text-text-secondary font-medium"><span class="material-symbols-outlined text-[14px]">category</span> ${ticket.categoria?.nombre || 'Sin cat'}</span>
-                                <a href="/admin/tickets/${ticket.id_ticket}" class="px-2.5 py-1 rounded bg-surface-subtle text-primary hover:bg-primary hover:text-white transition-colors text-xs font-semibold flex items-center gap-1">
-                                    <span>Ver detalle</span><span class="material-symbols-outlined text-[14px]">chevron_right</span>
-                                </a>
-                            </div>
-                        </div>
-                    `;
-                });
-            }
-
-            columna.innerHTML = `
-                <div class="flex items-center justify-between px-1 py-0.5">
-                    <div class="flex items-center gap-2">
-                        <span class="w-2.5 h-2.5 rounded-full ${color.bg}"></span>
-                        <span class="font-bold text-xs uppercase tracking-wide text-on-surface">${estadoNombre}</span>
-                    </div>
-                    <span class="px-2 py-0.5 rounded-full ${color.badge} font-bold text-xs">${tickets.length}</span>
-                </div>
-                <div class="flex flex-col gap-3">${htmlTickets}</div>
-            `;
-
-            kanbanContainer.appendChild(columna);
-        });
-    }
+    pintar();
 });
 </script>
 @endsection
