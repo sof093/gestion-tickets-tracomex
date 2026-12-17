@@ -29,7 +29,8 @@ Route::post('/reset-password', [NewPasswordController::class, 'store'])->name('p
 // ==========================================
 // RUTAS PROTEGIDAS (Requieren iniciar sesión)
 // ==========================================
-Route::middleware(['auth'])->group(function () {
+// 'solo.admin' bloquea /admin/* a quien no sea Administrador (id_rol = 1)
+Route::middleware(['auth', 'solo.admin'])->group(function () {
     
     // Dashboard
     Route::get('/admin/dashboard', [DashboardController::class, 'index'])->name('admin.dashboard');

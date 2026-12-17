@@ -11,7 +11,10 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
-        //
+        // Solo el Administrador puede entrar a las rutas /admin/*
+        $middleware->alias([
+            'solo.admin' => \App\Http\Middleware\SoloAdministrador::class,
+        ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         //

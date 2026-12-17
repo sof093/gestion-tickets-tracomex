@@ -53,11 +53,14 @@ class LoginController extends Controller
         // Validación por id_rol o nombre de rol
         $nombreRol = strtolower($user->rol->nombre ?? '');
 
-        if ($user->id_rol == 1 || in_array($nombreRol, ['administrador', 'admin', 'soporte', 'tecnico'])) {
+        if ($user->id_rol == 1 || in_array($nombreRol, ['administrador', 'admin'])) {
             return redirect()->intended('/admin/dashboard');
         }
 
-        return redirect()->intended('/user/dashboard');
+        // El usuario operativo siempre entra a su panel; se descarta cualquier
+        // página de administrador que la sesión anterior haya dejado guardada.
+        session()->forget('url.intended');
+        return redirect()->route('user.dashboard');
     }
 
     // 🚨 MÉTODO DE LOGOUT AGREGADO

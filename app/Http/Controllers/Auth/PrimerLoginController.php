@@ -35,7 +35,10 @@ class PrimerLoginController extends Controller
         $user->primer_login = false;
         $user->save();
 
-        return redirect()->route('admin.users.index')
+        // Cada quien va a su panel según su rol
+        $destino = (int) $user->id_rol === 1 ? 'admin.dashboard' : 'user.dashboard';
+
+        return redirect()->route($destino)
             ->with('success', '¡Contraseña actualizada con éxito! Bienvenido al sistema.');
     }
 }
